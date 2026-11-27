@@ -1,0 +1,104 @@
+# AutoClip v1.6.1 国内 Docker 部署（在官方 docker-compose.yml 基础上修改）
+# 和官方配置的区别：
+# - 端口只绑 127.0.0.1：只有本机能打开（官方绑 0.0.0.0，同一局域网的人也能访问）
+# - 补上网页服务：官方生产镜像没有在 3000 端口提供网页，这里用 nginx 托管并把 /api 转给后端
+# - 数据放 Docker 卷：Linux 上不会因为目录权限写不进去
+# - 去掉 Flower 监控和 Beat 定时任务（剪片用不到）
+# - key 放 autoclip.env，不打进镜像
+# 端口可用环境变量改：AUTOCLIP_WEB_PORT（网页，默认 13000）、AUTOCLIP_API_PORT（接口文档，默认 18000）
+name: autoclip
+
+x-app-env: &app-env
+  REDIS_URL: redis://redis:6379/0
+  DATABASE_URL: sqlite:///./data/autoclip.db
+  ENVIRONMENT: production
+  DEBUG: "false"
+  LOG_LEVEL: INFO
+
+x-app-volumes: &app-volumes
+  - data:/app/data
+  - logs:/app/logs
+  - uploads:/app/uploads
+
+services:
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  autoclip:
+    build:
+      context: ./src
+      dockerfile: ../Dockerfile.cn
+    image: autoclip:cn-v1.6.1
+    ports:
+      - "127.0.0.1:${AUTOCLIP_API_PORT:-18000}:8000"
+    volumes: *app-volumes
+    env_file:
+      - autoclip.env
+    environment:
+      <<: *app-env
+      # 网页不在官方默认的 3000 端口，要加进来源白名单，否则点保存全是 403
+      AUTOCLIP_ALLOWED_ORIGINS: http://127.0.0.1:${AUTOCLIP_WEB_PORT:-13000},http://localhost:${AUTOCLIP_WEB_PORT:-13000}
+    mem_limit: 6g
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  celery-worker:
+    image: autoclip:cn-v1.6.1
+    command: celery -A backend.core.celery_app worker --loglevel=info --concurrency=2 -Q celery,processing,video,notification,upload
+    volumes: *app-volumes
+    env_file:
+      - autoclip.env
+    environment: *app-env
+    mem_limit: 6g
+    # 镜像自带的健康检查查的是 8000 端口的网页接口，worker 里没有，会一直显示 unhealthy，这里关掉
+    healthcheck:
+      disable: true
+    depends_on:
+      redis:
+        condition: service_healthy
+      autoclip:
+        condition: service_healthy
+
+  # 每次启动把镜像里打包好的网页拷到共享卷，交给 nginx 托管
+  web-init:
+    image: autoclip:cn-v1.6.1
+    user: "0"
+    entrypoint: ["sh", "-c"]
+    command: ["rm -rf /out/* && cp -r /app/frontend/dist/. /out/"]
+    volumes:
+      - web-dist:/out
+
+  web:
+    image: nginx:1.27-alpine
+    ports:
+      - "127.0.0.1:${AUTOCLIP_WEB_PORT:-13000}:3000"
+    volumes:
+      - web-dist:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      web-init:
+        condition: service_completed_successfully
+      autoclip:
+        condition: service_healthy
+
+volumes:
+  data:
+  logs:
+  uploads:
+  redis:
+  web-dist:
