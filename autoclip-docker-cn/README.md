@@ -4,7 +4,7 @@
 
 它的 Docker 版在国内直接跑会遇到好几个坑。这里是实测时修好的配置，加一个一键脚本。
 
-> 这些文件由 AI 员工在隔离的 Docker 环境里实测整理，2026 年 11 月在 Apple Silicon Mac（Docker Desktop）上跑通，是一次性实测，不代表长期使用结论。
+> 这些文件是在隔离的 Docker 环境里实测整理的，2026 年 11 月在 Apple Silicon Mac（Docker Desktop）上跑通，是一次性实测，不代表长期使用结论。
 > **Mac 和 Windows 用户更建议直接用 AutoClip 官方的桌面安装包**，能绕开下面大部分问题。这个补丁主要给只能用 Docker 的情况（Linux 服务器、Intel Mac 等）。
 
 ## 解决了哪些问题
