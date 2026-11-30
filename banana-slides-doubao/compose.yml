@@ -1,0 +1,36 @@
+# banana-slides（蕉幻）国内 Docker 配置：用豆包（火山方舟），只允许本机访问
+# 基于官方 docker-compose.yml，改了这几处：
+#   - 网页只绑 127.0.0.1（官方绑 0.0.0.0，同一 Wi-Fi 下的人能打开）
+#   - 后端不对外开端口，只经网页的 /api 转发；去掉 1455（OpenAI 授权回调，用豆包用不到）
+#   - 数据放 Docker 命名卷
+#   - 构建走国内源（官方 Dockerfile 自带的参数）
+name: banana-slides
+services:
+  backend:
+    build:
+      context: ./src
+      dockerfile: backend/Dockerfile
+      args:
+        APT_MIRROR: ${APT_MIRROR:-mirrors.tuna.tsinghua.edu.cn}
+        PYPI_INDEX_URL: ${PYPI_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}
+    image: banana-slides-backend:local
+    env_file: .env
+    volumes:
+      - instance:/app/backend/instance
+      - uploads:/app/uploads
+    restart: unless-stopped
+  frontend:
+    build:
+      context: ./src
+      dockerfile: frontend/Dockerfile
+      args:
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmmirror.com}
+    image: banana-slides-frontend:local
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3011}:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+volumes:
+  instance:
+  uploads:

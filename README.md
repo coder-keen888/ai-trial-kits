@@ -5,6 +5,7 @@
 | 期 | 项目 | 交付物 |
 |---|---|---|
 | 2026-11 | [AutoClip](https://github.com/zhouxiaoka/autoclip) v1.6.1 · AI 长视频切片 | [国内 Docker 部署补丁 + 一键脚本](autoclip-docker-cn/) |
+| 2026-11 | [banana-slides](https://github.com/Anionex/banana-slides)（蕉幻）· AI 生成 PPT | [豆包直连 + 只允许本机访问的 Docker 配置](banana-slides-doubao/) |
 
 说明：
 
