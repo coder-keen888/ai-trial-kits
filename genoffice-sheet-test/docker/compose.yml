@@ -1,0 +1,20 @@
+# GenOffice 隔离运行：浏览器打开 http://127.0.0.1:6080/vnc.html 操作
+name: genoffice
+services:
+  desktop:
+    build: .
+    platform: linux/amd64
+    image: genoffice-desktop:local
+    env_file: .env
+    shm_size: "1gb"
+    ports:
+      - "127.0.0.1:${WEB_PORT:-6080}:6080"     # 只允许本机访问；远程桌面本身没有密码
+    volumes:
+      - home:/home/office                        # 文件和设置放命名卷，不碰你电脑上的目录
+    extra_hosts:                                 # 屏蔽谷歌统计（配合设置文件里的关闭开关）
+      - "www.google-analytics.com:127.0.0.1"
+      - "google-analytics.com:127.0.0.1"
+      - "region1.google-analytics.com:127.0.0.1"
+    restart: unless-stopped
+volumes:
+  home:
